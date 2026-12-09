@@ -205,3 +205,139 @@ function draw(){const items=search(el('query').value,el('category').value);el('t
  });
  count();
 })();
+
+// Local revision workspace; deliberately separate from cloud consent and SSE.
+(() => {
+ const el=id=>document.getElementById(id);
+ const make=(tag,text)=>{const n=document.createElement(tag);n.textContent=text;return n};
+ const allIds=data.map((_,i)=>i), oneDay=86400000;
+ const lessonValid=i=>Number.isInteger(i)&&i>=0&&i<data.length;
+ const planKey='study.revision.plan.v1', reviewKey='study.revision.due.v1';
+ function storage(key,fallback){
+  try{const raw=localStorage.getItem(key);return raw&&raw.length<=5000?JSON.parse(raw):fallback}catch{return fallback}
+ }
+ function save(key,data){try{localStorage.setItem(key,JSON.stringify(data));return true}catch{return false}}
+ function planData(value){
+  const seen=new Set();
+  return (Array.isArray(value)?value:[]).filter(x=>x&&lessonValid(x.id)&&typeof x.done==='boolean'&&!seen.has(x.id)&&seen.add(x.id)).map(x=>({id:x.id,done:x.done}));
+ }
+ function dueData(value,now){
+  const out=new Map();
+  if(Array.isArray(value))for(const x of value){
+   if(Array.isArray(x)&&lessonValid(x[0])&&Number.isSafeInteger(x[1])&&x[1]>=0&&x[1]<=now+8*oneDay)out.set(x[0],x[1]);
+  }return out;
+ }
+ const dueIds=(dates,now)=>allIds.filter(i=>(dates.get(i)||0)<=now).sort((a,b)=>(dates.get(a)||0)-(dates.get(b)||0)||a-b);
+ const minutes=()=>Number(el('focus-length').value);
+ let remain=15*60000, deadline=0, tick=null;
+ function paintTimer(){
+  const sec=Math.max(0,Math.ceil(remain/1000));el('focus-clock').textContent=String(Math.floor(sec/60)).padStart(2,'0')+':'+String(sec%60).padStart(2,'0');
+ }
+ function stopTimer(){
+  if(tick!==null)clearInterval(tick);tick=null;deadline=0;
+  el('focus-length').disabled=false;el('focus-toggle').textContent=remain===0||remain===minutes()*60000?'Start timer':'Resume timer';
+ }
+ function readTimer(){
+  remain=Math.max(0,deadline-Date.now());paintTimer();
+  if(!remain){stopTimer();el('focus-feedback').textContent='Focus session complete. Take a break or start another.'}
+ }
+ function resetTimer(notify=true){
+  remain=minutes()*60000;stopTimer();paintTimer();
+  el('focus-feedback').textContent=notify?'Timer reset.':'';
+ }
+ el('focus-toggle').addEventListener('click',()=>{
+  if(tick!==null){readTimer();if(tick!==null){stopTimer();el('focus-feedback').textContent='Timer paused.'}return}
+  if(!remain)remain=minutes()*60000;
+  deadline=Date.now()+remain;tick=setInterval(readTimer,250);
+  el('focus-length').disabled=true;el('focus-toggle').textContent='Pause timer';
+  el('focus-feedback').textContent='Focus timer running.';paintTimer();
+ });
+ el('focus-length').addEventListener('change',()=>resetTimer(false));
+ el('focus-reset').addEventListener('click',()=>resetTimer());
+ document.addEventListener('visibilitychange',()=>{if(tick!==null)readTimer()});resetTimer(false);
+ let list=planData(storage(planKey,[]));
+ for(const id of allIds){const option=make('option',data[id][1]);option.value=id;el('lab-plan-lesson').append(option)}
+ function planSummary(saved=true){
+  el('lab-plan-summary').textContent=(list.length?list.filter(x=>x.done).length+' of '+list.length+' lessons complete.':'No lessons added yet.')+(saved?'':' Changes last only in this tab.');
+ }
+ function planSave(){return save(planKey,list)}
+ function renderPlan(saved=true){
+  const target=el('lab-plan-list');target.replaceChildren();
+  for(const item of list){
+   const li=make('li',''),label=make('label',''),check=document.createElement('input'),remove=make('button','Remove');
+   check.type='checkbox';check.checked=item.done;label.append(check,make('span',data[item.id][1]));
+   check.addEventListener('change',()=>{item.done=check.checked;planSummary(planSave())});
+   remove.type='button';remove.className='secondary';remove.setAttribute('aria-label','Remove '+data[item.id][1]+' from checklist');
+   remove.addEventListener('click',()=>{list=list.filter(x=>x.id!==item.id);renderPlan(planSave());el('lab-plan-lesson').focus()});
+   li.append(label,remove);target.append(li);
+  }planSummary(saved);
+ }
+ el('lab-plan-form').addEventListener('submit',e=>{
+  e.preventDefault();const id=Number(el('lab-plan-lesson').value);if(!lessonValid(id))return;
+  if(list.some(x=>x.id===id)){el('lab-plan-summary').textContent='That lesson is already on your checklist.';return}
+  list.push({id,done:false});renderPlan(planSave());
+ });renderPlan();
+
+ let review=dueData(storage(reviewKey,[]),Date.now()), active=null;
+ function drawReview(skip=false){
+  const now=Date.now(), ids=dueIds(review,now), passed=ids.indexOf(active);
+  active=ids.length?ids[skip?(passed+1)%ids.length:0]:null;
+  el('lab-review-count').textContent=ids.length+' of '+data.length+' cards due.';
+  const reveal=el('lab-review-show'),answer=el('lab-review-answer');
+  answer.hidden=true;reveal.setAttribute('aria-expanded','false');reveal.textContent='Reveal answer';
+  el('lab-review-actions').hidden=true;reveal.disabled=active===null;el('lab-review-skip').disabled=ids.length<2;
+  if(active===null){const next=Math.min(...review.values());el('lab-review-topic').textContent='All caught up.';
+   el('lab-review-question').textContent=Number.isFinite(next)?'Next card: '+new Date(next).toLocaleString():'';answer.textContent='';return}
+  el('lab-review-topic').textContent=data[active][1];
+  el('lab-review-question').textContent=data[active][4];answer.textContent=data[active][5];
+ }
+ el('lab-review-show').addEventListener('click',()=>{
+  if(active===null)return;const answer=el('lab-review-answer');answer.hidden=!answer.hidden;
+  el('lab-review-show').setAttribute('aria-expanded',String(!answer.hidden));
+  el('lab-review-show').textContent=answer.hidden?'Reveal answer':'Hide answer';
+  el('lab-review-actions').hidden=answer.hidden;
+ });
+ el('lab-review-skip').addEventListener('click',()=>{el('lab-review-feedback').textContent='';drawReview(true)});
+ for(const b of el('lab-review-actions').querySelectorAll('button[data-review-days]')){
+  b.addEventListener('click',()=>{
+   const days=Number(b.dataset.reviewDays);if(active===null||el('lab-review-answer').hidden||![1,3,7].includes(days))return;
+   const name=data[active][1];review.set(active,Date.now()+days*oneDay);
+   const saved=save(reviewKey,[...review]);drawReview();
+   el('lab-review-feedback').textContent=name+' will return in '+days+(days===1?' day.':' days.')+(saved?'':' Reminder lasts only in this tab.');
+   if(!el('lab-review-show').disabled)el('lab-review-show').focus();else el('lab-review-count').setAttribute('tabindex','-1'),el('lab-review-count').focus();
+  });
+ }drawReview();
+
+ const notes=el('lab-notes');
+ function noteCount(){el('lab-notes-count').textContent=notes.value.length+' / 1200 characters'}
+ // Do not read or write sessionStorage/localStorage for free-text input.
+ notes.value='';notes.addEventListener('input',()=>{noteCount();el('lab-notes-feedback').textContent='';});
+ el('lab-notes-clear').addEventListener('click',()=>{notes.value='';noteCount();el('lab-notes-feedback').textContent='Notes cleared.';notes.focus()});
+ el('lab-notes-copy').addEventListener('click',async()=>{
+  if(!notes.value){el('lab-notes-feedback').textContent='There are no notes to copy.';return}
+  try{await navigator.clipboard.writeText(notes.value);el('lab-notes-feedback').textContent='Copied to your device clipboard.'}
+  catch{notes.focus();notes.select();el('lab-notes-feedback').textContent='Clipboard unavailable. The notes are selected for manual copying.'}
+ });noteCount();
+
+ function sampleStats(raw){
+  if(typeof raw!=='string'||!raw.trim()||raw.length>300)return null;
+  const tokens=raw.normalize('NFKC').replace(/[\u0be6-\u0bef]/gu,s=>String(s.charCodeAt(0)-0x0be6)).trim().split(/[,\s]+/u);
+  if(tokens.length>30||tokens.some(s=>s.length>20||!/^[-+]?(?:\d+(?:\.\d+)?|\.\d+)$/.test(s)))return null;
+  const numbers=tokens.map(Number);
+  if(numbers.some(v=>!Number.isFinite(v)||Math.abs(v)>1000000))return null;
+  const sorted=numbers.slice().sort((a,b)=>a-b),n=sorted.length,mid=Math.floor(n/2),sum=sorted.reduce((x,y)=>x+y,0);
+  return {n,sorted,sum,mean:sum/n,median:n%2?sorted[mid]:(sorted[mid-1]+sorted[mid])/2,range:sorted[n-1]-sorted[0]};
+ }
+ const format=n=>new Intl.NumberFormat(undefined,{maximumFractionDigits:8,useGrouping:false}).format(Object.is(n,-0)?0:n);
+ function calculate(){
+  const stat=sampleStats(el('lab-stats-input').value),target=el('lab-stats-result'),message=el('lab-stats-feedback');
+  target.replaceChildren();target.hidden=!stat;
+  if(!stat){message.textContent='Enter 1 to 30 numbers, separated by commas or spaces. Each must be between −1,000,000 and 1,000,000.';return}
+  message.textContent='Calculated from '+stat.n+(stat.n===1?' value.':' values.')+' Displayed values may be rounded.';
+  const items=[['Sorted input',stat.sorted.map(format).join(', ')],['Mean',format(stat.mean)+' ('+format(stat.sum)+' ÷ '+stat.n+')'],['Median',format(stat.median)],['Range',format(stat.range)]];
+  for(const [k,v] of items)target.append(make('dt',k),make('dd',v));
+ }
+ el('lab-stats-form').addEventListener('submit',e=>{e.preventDefault();calculate()});
+ el('lab-stats-input').addEventListener('input',()=>{el('lab-stats-result').replaceChildren();el('lab-stats-result').hidden=true;el('lab-stats-feedback').textContent=''});
+ el('lab-stats-example').addEventListener('click',()=>{el('lab-stats-input').value='1, 2, 3, 4, 100';calculate();el('lab-stats-input').focus()});
+})();
