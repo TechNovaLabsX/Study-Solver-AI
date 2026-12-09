@@ -159,23 +159,35 @@ function draw(){const items=search(el('query').value,el('category').value);el('t
  field.addEventListener('input',count);
  stop.addEventListener('click',()=>{discard();status.textContent=answer.textContent?'Stopped waiting. The answer shown is incomplete.':'Stopped waiting. The question may already have reached the provider.';field.focus()});
  el('cloud-clear').addEventListener('click',()=>{const sent=running!==null;discard();clearAnswer();el('cloud-form').reset();count();status.textContent=sent?'Form cleared. The question may already have reached the provider.':'';field.focus()});
+ const studyStyles=Object.freeze({explain:'Explain with a simple example: ',hint:'Give one hint first, without solving fully: ',practice:'Ask one practice question, then wait: '});
+ const style=el('cloud-style');
+ el('start-cloud')?.addEventListener('click',()=>{el('cloud-study').open=true;field.focus();});
+ el('start-offline')?.addEventListener('click',()=>{const name=document.querySelector('main input[placeholder*="Algorithm"]');if(name)name.focus();else document.querySelector('main section')?.scrollIntoView({block:'start'});});
+ for(const button of document.querySelectorAll('[data-study-example]'))button.addEventListener('click',()=>{
+   if(field.value.trim()){status.textContent='Your question is still here. Clear it before loading a sample.';field.focus();return;}
+   const tamil=button.dataset.studyExample==='mean';
+   field.value=tamil?'4, 7, 7 இன் சராசரியை எப்படி கண்டுபிடிப்பது?':'How does binary search work on a sorted list?';
+   lang.value=tamil?'ta':'en';count();field.focus();
+ });
  el('cloud-form').addEventListener('submit',async e=>{
   e.preventDefault();if(running)return;
   clearAnswer();
-  const question=field.value.trim().normalize('NFC'), locale=lang.value;
+  const direct=field.value.trim().normalize('NFC'), locale=lang.value;
+  const instruction=style&&Object.hasOwn(studyStyles,style.value)?studyStyles[style.value]:'';
+  const question=instruction+direct;
   if(!consent.checked){status.textContent='Confirm the privacy notice before sending.';return}
-  if(!question||size()>600){status.textContent='Enter a question from 1 to 600 characters.';return}
-  let code=accessField.value.trim();accessField.value='';
-  if(!/^[A-Za-z0-9_-]{32,128}$/.test(code)){status.textContent='Enter the valid pilot access code.';accessField.focus();return}
+  if(!direct||[...question].length>600){status.textContent='Enter a question from 1 to 600 characters.';return}
+  let code=accessField?.value.trim()||'';if(accessField) accessField.value='';
+  if(accessField&&!/^[A-Za-z0-9_-]{32,128}$/.test(code)){status.textContent='Enter the valid pilot access code.';accessField?.focus();return}
   consent.checked=false;
   const controller=new AbortController();running=controller;inFlight(true);status.textContent='Waiting for the cloud model…';
   const timer=setTimeout(()=>controller.abort(),23000);
   try{
    const pending=fetch('/api/study-chat',{method:'POST',credentials:'omit',redirect:'error',cache:'no-store',signal:controller.signal,
-    headers:{'Content-Type':'application/json','Accept':'text/event-stream, application/json','Authorization':'Bearer '+code},body:JSON.stringify({question,language:locale})});
+    headers:{'Content-Type':'application/json','Accept':'text/event-stream, application/json',...(accessField?{'Authorization':'Bearer '+code}:{})},body:JSON.stringify({question,language:locale,...(accessField?{}:{consent:true})})});
    code='';
    const response=await pending;if(running!==controller)return;
-   if(response.status===403){status.textContent='Cloud pilot access denied. Check the site URL and pilot code.';return}
+   if(response.status===403){status.textContent='Cloud study request denied. Open the verified app link and try again.';return}
    if(response.status===429){status.textContent='Cloud study limit reached. The local tools remain available.';return}
    const contentType=response.headers.get('content-type')||'';
    if(!response.ok){status.textContent='Cloud answer unavailable. Try the local study tools.';return}
