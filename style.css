@@ -68,3 +68,7 @@ main{max-width:860px;padding:0 1rem 2rem}
  .chat-samples button{padding:.28rem .38rem}
 }
 #chat-retry{min-height:44px;background:#f1f6f1;color:#204b3d;border:1px solid #98b2a5;margin:.1rem 0 .55rem}
+.chat-composer[hidden],.chat-privacy[hidden],.chat-header button[hidden],.local-preview-note[hidden]{display:none!important}
+.local-preview-note{border:1px solid var(--chat-border);background:#eaf4ed;color:#1d3f31;border-radius:.8rem;padding:1rem}
+.local-preview-note p{margin:.3rem 0 .6rem}
+.local-preview-note a{color:#174f3f;font-weight:700}

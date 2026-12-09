@@ -95,6 +95,18 @@ function draw(){const items=search(el('query').value,el('category').value);el('t
  const field=el('cloud-question'), accessField=el('cloud-access'), consent=el('cloud-consent'), lang=el('cloud-language');
  const status=el('cloud-status'), answer=el('cloud-answer'), area=el('cloud-answer-area');
  const submit=el('cloud-send'), stop=el('cloud-stop');
+ const localPreview=location.protocol==='file:'||/\.github\.io$/i.test(location.hostname)||['localhost','127.0.0.1','[::1]'].includes(location.hostname);
+ if(localPreview){
+   el('local-preview-note').hidden=false;
+   el('chat-empty').hidden=true;
+   el('cloud-form').hidden=true;
+   el('chat-privacy').hidden=true;
+   el('new-study-chat').hidden=true;
+   el('study-library').open=true;
+   el('cloud-study').setAttribute('aria-label','Local study preview');
+   el('cloud-study').removeAttribute('aria-labelledby');
+ }
+
  let running=null;
  const size=()=>[...field.value.trim().normalize('NFC')].length;
  function count(){const available=600-[...(studyStyles[style.value]||'')].length;el('cloud-count').textContent=size()+' / '+available+' characters';}
@@ -201,7 +213,7 @@ function draw(){const items=search(el('query').value,el('category').value);el('t
    lang.value=tamil?'ta':'en';count();field.focus();
  });
  el('cloud-form').addEventListener('submit',async e=>{
-  e.preventDefault();if(running)return;
+  e.preventDefault();if(running||localPreview)return;
   const direct=field.value.trim().normalize('NFC'), locale=lang.value;
   const instruction=style&&Object.hasOwn(studyStyles,style.value)?studyStyles[style.value]:'';
   const question=instruction+direct;
