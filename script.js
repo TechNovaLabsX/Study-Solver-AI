@@ -101,8 +101,63 @@ function draw(){const items=search(el('query').value,el('category').value);el('t
  function clearAnswer(){area.hidden=true;answer.textContent='';el('cloud-references').replaceChildren();el('cloud-reference-panel').hidden=true}
  function inFlight(on){submit.disabled=on;stop.hidden=!on;el('cloud-form').setAttribute('aria-busy',String(on))}
  function discard(){if(running){running.abort();running=null}inFlight(false)}
+ function showAnswer(text, locale) {
+   answer.textContent=text;
+   answer.lang=locale==='auto'?( /[\u0B80-\u0BFF]/u.test(text)?'ta':'und' ):locale;
+   area.hidden=false;
+ }
+ function showReferences(references) {
+   const sources=el('cloud-references');sources.replaceChildren();
+   if(Array.isArray(references))for(const item of references.slice(0,3)){
+     try {const u=new URL(item.url);if(u.protocol!=='https:'||u.username||u.password||typeof item.title!=='string'||!item.title.trim())continue;
+       const a=document.createElement('a'),li=document.createElement('li');a.href=u.href;a.textContent=item.title.slice(0,200);a.rel='noopener noreferrer';li.append(a);sources.append(li);
+     } catch {}
+   }
+   el('cloud-reference-panel').hidden=!sources.childElementCount;
+ }
+ async function consumeStream(response, controller, locale) {
+   const reader=response.body?.getReader();
+   if(!reader)throw Error('Missing stream body');
+   const decoder=new TextDecoder('utf-8',{fatal:true});
+   let buffer='', event='', data='', text='', bodyBytes=0, count=0, points=0, completed=false;
+   try {
+     while(!completed){
+       const {value,done}=await reader.read();
+       if(running!==controller)return;
+       if(done)break;
+       bodyBytes+=value.byteLength;
+       if(bodyBytes>65536)throw Error('Stream too large');
+       buffer+=decoder.decode(value,{stream:true});
+       let end;
+       while((end=buffer.indexOf('\n'))>=0){
+         const line=buffer.slice(0,end).replace(/\r$/,'');buffer=buffer.slice(end+1);
+         if(line.length>8192)throw Error('Frame too large');
+         if(line.startsWith('event: '))event=line.slice(7);
+         else if(line.startsWith('data: ')){if(data)throw Error('Malformed frame');data=line.slice(6)}
+         else if(!line&&event){
+           if(++count>768||!data)throw Error('Malformed event');
+           const payload=JSON.parse(data);
+           if(event==='delta'){
+             if(typeof payload?.text!=='string'||!payload.text||[...payload.text].length>512)throw Error('Invalid chunk');
+             points+=[...payload.text].length;if(points>3200)throw Error('Answer too long');
+             text+=payload.text;showAnswer(text,locale);
+             if(count===1)status.textContent='Receiving a cloud answer…';
+           } else if(event==='done'&&text.trim()){
+             showReferences(payload?.references);completed=true;break;
+           } else {throw Error('Incomplete stream')}
+           event='';data='';
+         }
+       }
+       if(buffer.length>8192)throw Error('Frame too large');
+     }
+     if(!completed)throw Error('Incomplete stream');
+   } finally {
+     try {await reader.cancel();} catch {}
+     reader.releaseLock();
+   }
+ }
  field.addEventListener('input',count);
- stop.addEventListener('click',()=>{discard();status.textContent='Stopped waiting. The question may already have reached the provider.';field.focus()});
+ stop.addEventListener('click',()=>{discard();status.textContent=answer.textContent?'Stopped waiting. The answer shown is incomplete.':'Stopped waiting. The question may already have reached the provider.';field.focus()});
  el('cloud-clear').addEventListener('click',()=>{const sent=running!==null;discard();clearAnswer();el('cloud-form').reset();count();status.textContent=sent?'Form cleared. The question may already have reached the provider.':'';field.focus()});
  el('cloud-form').addEventListener('submit',async e=>{
   e.preventDefault();if(running)return;
@@ -117,26 +172,23 @@ function draw(){const items=search(el('query').value,el('category').value);el('t
   const timer=setTimeout(()=>controller.abort(),23000);
   try{
    const pending=fetch('/api/study-chat',{method:'POST',credentials:'omit',redirect:'error',cache:'no-store',signal:controller.signal,
-    headers:{'Content-Type':'application/json','Authorization':'Bearer '+code},body:JSON.stringify({question,language:locale})});
+    headers:{'Content-Type':'application/json','Accept':'text/event-stream, application/json','Authorization':'Bearer '+code},body:JSON.stringify({question,language:locale})});
    code='';
    const response=await pending;if(running!==controller)return;
    if(response.status===403){status.textContent='Cloud pilot access denied. Check the site URL and pilot code.';return}
-   if(!response.ok || !/^application\/json\b/i.test(response.headers.get('content-type')||'')){
-    status.textContent='Cloud answer unavailable. Try the local study tools.';return
-   }
-   const payload=await response.json();if(running!==controller)return;
-   if(!payload||typeof payload.answer!=='string'||!payload.answer||[...payload.answer].length>3200)throw Error('Invalid answer');
-   answer.textContent=payload.answer;answer.lang=locale==='auto'?( /[\u0B80-\u0BFF]/u.test(payload.answer)?'ta':'und' ):locale;
-   const sources=el('cloud-references');
-   if(Array.isArray(payload.references))for(const item of payload.references.slice(0,3)){
-    try{const u=new URL(item.url);if(u.protocol!=='https:'||u.username||u.password||typeof item.title!=='string'||!item.title.trim())continue;
-     const a=document.createElement('a'),li=document.createElement('li');a.href=u.href;a.textContent=item.title.slice(0,200);a.rel='noopener noreferrer';li.append(a);sources.append(li);
-    }catch{}
-   }
-   el('cloud-reference-panel').hidden=!sources.childElementCount;
-   area.hidden=false;status.textContent='Cloud answer received.';
+   if(response.status===429){status.textContent='Cloud study limit reached. The local tools remain available.';return}
+   const contentType=response.headers.get('content-type')||'';
+   if(!response.ok){status.textContent='Cloud answer unavailable. Try the local study tools.';return}
+   if(/^text\/event-stream(?:\s*;|$)/i.test(contentType)){
+     await consumeStream(response,controller,locale);
+   } else if(/^application\/json(?:\s*;|$)/i.test(contentType)){
+     const payload=await response.json();if(running!==controller)return;
+     if(!payload||typeof payload.answer!=='string'||!payload.answer||[...payload.answer].length>3200)throw Error('Invalid answer');
+     showAnswer(payload.answer,locale);showReferences(payload.references);
+   } else {throw Error('Unexpected cloud response')}
+   if(running===controller)status.textContent='Cloud answer received.';
   }catch{
-   if(running===controller)status.textContent=controller.signal.aborted?'The cloud response timed out. Try the local study tools.':'Cloud answer unavailable. Try the local study tools.';
+   if(running===controller)status.textContent=answer.textContent?'The cloud answer ended early. Treat the text shown as incomplete.':controller.signal.aborted?'The cloud response timed out. Try the local study tools.':'Cloud answer unavailable. Try the local study tools.';
   }finally{code='';clearTimeout(timer);if(running===controller){running=null;inFlight(false)}}
  });
  count();
