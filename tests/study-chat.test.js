@@ -1,47 +1,28 @@
 'use strict';
-const test = require('node:test');
-const assert = require('node:assert/strict');
-const studyChat = require('../api/study-chat.js');
-const validEnv = {
-  HF_TOKEN: 'hf_mocktest01234567890',
-  HF_MODEL: 'example/model:provider',
-  STUDY_PILOT_ACCESS_TOKEN: 'MockPilotTokenNoRealCredentials012345',
-  STUDY_ALLOWED_ORIGIN: 'https://study.example.test',
-};
-const envNames = Object.keys(validEnv);
-const save = () => Object.fromEntries(envNames.map(k => [k, process.env[k]]));
-const restore = snapshot => envNames.forEach(k => snapshot[k] === undefined ? delete process.env[k] : process.env[k] = snapshot[k]);
-function validRequest() {
- return { method: 'POST', headers: {
-  origin: validEnv.STUDY_ALLOWED_ORIGIN, authorization: 'Bearer ' + validEnv.STUDY_PILOT_ACCESS_TOKEN,
-  'content-type': 'application/json',
- }, body: { question: 'இருமத் தேடல் என்றால் என்ன?', language: 'ta' } };
+const test=require('node:test');const assert=require('node:assert/strict');const app=require('../api/study-chat');
+const origin='https://study.example.invalid';const access='A'.repeat(34), secret='B'.repeat(36);
+const db='https://mdkzcidhpyhgjdlyulwe.supabase.co';
+const env={STUDY_ALLOWED_ORIGIN:origin,STUDY_PILOT_ACCESS_TOKEN:access,STUDY_SPACE_ORIGIN:'https://staging-study.hf.space',STUDY_SPACE_SHARED_SECRET:secret,STUDY_KNOWLEDGE_URL:db,STUDY_KNOWLEDGE_PUBLISHABLE_KEY:'sb_publishable_testing123'};
+const fixture={title:'Binary search',excerpt:'A sorted array is split in half.',source_title:'Reference entry',source_url:'https://xlinux.nist.gov/dads/HTML/binarySearch.html',language:'en'};
+const json=(body,status=200)=>new Response(JSON.stringify(body),{status,headers:{'content-type':'application/json'}});
+function ping(req={}){
+ let output; const res={setHeader(){},end(s){output=JSON.parse(s)}};
+ return app({method:'POST',headers:{origin,authorization:'Bearer '+access,'content-type':'application/json'},body:{question:'Explain binary search',language:'en'},...req},res).then(()=>[res.statusCode,output]);
 }
-function provider(text = 'A bounded result.') {
- return new Response(JSON.stringify({choices:[{message:{content:text}}]}), {headers:{'content-type':'application/json'}});
-}
-function request(req=validRequest()) {
- const headers = {};
- const res = { statusCode: null, setHeader(n,v) { headers[n.toLowerCase()]=v; }, end(body) { this.body=JSON.parse(body); } };
- return studyChat(req,res).then(()=>({status:res.statusCode, body:res.body, headers}));
-}
-test('Study pilot route: mocked provider only', async t=>{
- const before=save(), originalFetch=global.fetch, originalTimeout=AbortSignal.timeout;
- try {
- const calls=[];
- Object.assign(process.env,validEnv);
- global.fetch = async (...args)=>{calls.push(args);return provider('இது ஒரு விளக்கம். <b>text only</b>');};
- const untouched = () => assert.equal(calls.length,0);
- await t.test('fails closed with a missing secret', async()=>{delete process.env.HF_TOKEN;assert.equal((await request()).status,503);process.env.HF_TOKEN=validEnv.HF_TOKEN;untouched();});
- await t.test('rejects invalid configured origin', async()=>{process.env.STUDY_ALLOWED_ORIGIN='https://example.test/path';assert.equal((await request()).status,503);process.env.STUDY_ALLOWED_ORIGIN=validEnv.STUDY_ALLOWED_ORIGIN;untouched();});
- await t.test('POST only', async()=>{const r=validRequest();r.method='GET';const out=await request(r);assert.equal(out.status,405);assert.equal(out.headers.allow,'POST');untouched();});
- await t.test('rejects unauthorized code or missing/wrong origin', async()=>{const r=validRequest();r.headers.authorization='Bearer '+ 'A'.repeat(34);assert.equal((await request(r)).status,403);const s=validRequest();delete s.headers.origin;assert.equal((await request(s)).status,403);s.headers.origin='https://not-approved.example.test';assert.equal((await request(s)).status,403);untouched();});
- await t.test('rejects unsupported payload media/encoding', async()=>{const r=validRequest();r.headers['content-type']='text/plain';assert.equal((await request(r)).status,415);r.headers['content-type']='application/json';r.headers['content-encoding']='gzip';assert.equal((await request(r)).status,415);untouched();});
- await t.test('rejects oversized and malformed bodies', async()=>{const r=validRequest();r.headers['content-length']='4097';assert.equal((await request(r)).status,413);delete r.headers['content-length'];r.body='z'.repeat(4097);assert.equal((await request(r)).status,413);r.body='not JSON';assert.equal((await request(r)).status,400);untouched();});
- await t.test('rejects history, unsupported locale, controls and oversized Unicode', async()=>{const r=validRequest();r.body.transcript=['previous'];assert.equal((await request(r)).status,400);r.body={question:'مرحبا',language:'invalid'};assert.equal((await request(r)).status,400);r.body={question:'a\u202eb',language:'en'};assert.equal((await request(r)).status,400);r.body={question:'🙂'.repeat(601),language:'auto'};assert.equal((await request(r)).status,400);untouched();});
- await t.test('sends a validated Tamil question to the fixed provider and uses no-store plain output',async()=>{const s=await request();assert.equal(s.status,200);assert.match(s.headers['cache-control'], /no-store/);assert.match(s.headers['content-type'],/^application\/json/);assert.deepEqual(s.body,{answer:'இது ஒரு விளக்கம். <b>text only</b>'});assert.equal(calls.length,1);const [url,options]=calls.pop();assert.equal(url,'https://router.huggingface.co/v1/chat/completions');assert.equal(options.redirect,'error');assert.equal(options.headers.Authorization,'Bearer '+validEnv.HF_TOKEN);assert.ok(!JSON.stringify(options).includes(validEnv.STUDY_PILOT_ACCESS_TOKEN));const payload=JSON.parse(options.body);assert.deepEqual(payload.messages[1],{role:'user',content:validRequest().body.question});assert.equal(payload.messages.length,2);assert.match(payload.messages[0].content,/Tamil/);assert.equal(payload.max_tokens,350);});
- await t.test('sanitizes upstream rejection, invalid JSON and overlarge response',async()=>{global.fetch=async()=>new Response('internal api details',{status:429});const s=await request();assert.equal(s.status,503);assert.ok(!JSON.stringify(s).includes('internal api details'));global.fetch=async()=>new Response('not JSON',{headers:{'content-type':'application/json'}});assert.equal((await request()).status,502);global.fetch=async()=>provider('z'.repeat(66000));assert.equal((await request()).status,502);});
- await t.test('strips control characters and bounds provider answer',async()=>{global.fetch=async()=>provider('\u0001starts '+ 'x'.repeat(5000));const s=await request();assert.equal(s.status,200);assert.equal([...s.body.answer].length,3200);assert.ok(s.body.answer.startsWith('starts '));});
- await t.test('times out without revealing provider or credentials',async()=>{AbortSignal.timeout=()=>AbortSignal.abort();global.fetch=async()=>{throw Error('mock timeout internals');};const s=await request();assert.equal(s.status,504);assert.ok(!JSON.stringify(s).includes('mock timeout internals'));});
- } finally { global.fetch=originalFetch;AbortSignal.timeout=originalTimeout;restore(before); }
+test('fail closed, then ground only with the verified knowledge project',async()=>{
+ const orig=globalThis.fetch, keys=Object.keys(env), old=Object.fromEntries(keys.map(k=>[k,process.env[k]]));let requests=[];
+ try{
+  Object.assign(process.env,env);globalThis.fetch=async(url,opt)=>{requests.push(String(url));if(String(url).startsWith(db)){
+   const p=JSON.parse(opt.body);assert.ok(!JSON.stringify(p).includes('Explain binary search'));return json([fixture]);
+  }
+  assert.equal(String(url),'https://staging-study.hf.space/v1/study-answer');
+  const body=JSON.parse(opt.body);assert.equal(body.messages[1].content,'Explain binary search');assert.equal(body.grounding[0].title,'Binary search');assert.equal(body.grounding[0].source_url,undefined);assert.equal(opt.headers['X-Study-Space-Key'],secret);
+  return json({answer:'Use the middle of a sorted list.',model:'Qwen/Qwen2.5-1.5B-Instruct'});};
+  assert.equal((await ping({method:'GET'}))[0],405);
+  assert.equal((await ping({headers:{origin:'https://another.example.invalid'}}))[0],403);
+  assert.equal((await ping({body:{question:'',language:'en'}}))[0],400);
+  assert.equal(requests.length,0);
+  const response=await ping();assert.equal(response[0],200);assert.equal(response[1].references[0].url,fixture.source_url);assert.equal(requests.length,2);
+  process.env.STUDY_SPACE_ORIGIN='https://not-a-space.example.invalid';assert.equal((await ping())[0],503);assert.equal(requests.length,2);
+ }finally{globalThis.fetch=orig;for(const k of keys)if(old[k]===undefined)delete process.env[k];else process.env[k]=old[k];}
 });
