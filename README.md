@@ -1,1 +1,37 @@
-IyBTdHVkeSBTb2x2ZXIgQUkKCkRldmVsb3BlZCBieSBNciBFIEhFTUFOQVRIQU4KClN0dWR5IGZyb20gYSBidWlsdC1pbiBFbmdsaXNoL1RhbWlsIHF1ZXN0aW9uIGxpYnJhcnksIGxlc3NvbnMsIGZsYXNoY2FyZHMsIHF1aXogYW5kIGdsb3NzYXJ5LiBUaGVzZSBmdW5jdGlvbnMgd29yayBsb2NhbGx5IGluIHRoZSBicm93c2VyIHdpdGhvdXQgYSBjbG91ZCBhY2NvdW50LiBUaGUgR2l0SHViIGZpbGVzIG9yIGEgc3RhdGljIEdpdEh1YiBQYWdlcyBwcmV2aWV3IGRvIG5vdCBleGVjdXRlIHRoZSBjbG91ZCBBUEkuCgojIyBDbG91ZCB0dXRvciBhbmQgbG9jYWwgcmV2aXNpb24gdG9vbHMKClRoZSBbVmVyY2VsIGFwcF0oaHR0cHM6Ly9zdHVkeS1zb2x2ZXItYWkudmVyY2VsLmFwcC8pIG9mZmVycyBhbiBvcHRpb25hbCwgZGFpbHktbGltaXRlZCBjbG91ZCB0dXRvciB3aXRob3V0IGEgc3R1ZGVudCBhY2NvdW50IG9yIHBpbG90IGNvZGUuIFlvdXIgY29uc2VudCBpcyByZXF1aXJlZCBmb3IgZWFjaCBzdWJtaXNzaW9uLiBJdCBzZW5kcyBvbmx5IHRoZSBjdXJyZW50IHF1ZXN0aW9uLCBzZWxlY3RlZCB0ZWFjaGluZyBzdHlsZSBhcyBwYXJ0IG9mIHRoZSBxdWVzdGlvbiwgYW5kIHJlcXVlc3RlZCBsYW5ndWFnZSB0byB0aGUgY2xvdWQgdHV0b3IuIFJlY29nbml6ZWQgY3VycmljdWx1bSB0ZXJtcyBtYXkgYmUgY2hlY2tlZCBhZ2FpbnN0IHRoZSBzZXBhcmF0ZSBTdHVkeSBTb2x2ZXIga25vd2xlZGdlIGRhdGFiYXNlLiBDaGF0IGhpc3RvcnksIGJvb2ttYXJrcywgc2NyYXRjaHBhZCBub3RlcyBhbmQgYXR0YWNobWVudHMgYXJlIG5vdCBzZW50LiBEbyBub3Qgc3VibWl0IHBlcnNvbmFsIG9yIGNvbmZpZGVudGlhbCBpbmZvcm1hdGlvbjsgbW9kZWwgYW5zd2VycyBjYW4gYmUgd3JvbmcuCgpUaGUgVmVyY2VsIE5vZGUgcm91dGUgdmFsaWRhdGVzIGNvbnNlbnQsIHRoZSByZXF1ZXN0IG9yaWdpbiBhbmQgcGF5bG9hZCwgYW5kIGNoZWNrcyBhIHBzZXVkb255bW91cyBkYWlseSByZXF1ZXN0IGJ1ZGdldCBiZWZvcmUgY29udGFjdGluZyBDbG91ZGZsYXJlIFdvcmtlcnMgQUkuIFJlbGF0ZWQga25vd2xlZGdlIGxpbmtzIGNvbWUgZnJvbSBhcHByb3ZlZCByZWNvcmRzLCBub3QgZnJvbSBnZW5lcmF0ZWQgY2l0YXRpb25zLiBUaGUgcmVsZWFzZWQgcm91dGUgd2FzIGNoZWNrZWQgd2l0aCByZWFsIEVuZ2xpc2ggYW5kIFRhbWlsIHN0cmVhbWluZyBleGFtcGxlczsgb3RoZXIgbGFuZ3VhZ2VzIGFuZCBnZW5lcmFsIGFuc3dlciBxdWFsaXR5IGFyZSBub3QgZ3VhcmFudGVlZC4gSWYgdGhlIGRhaWx5IGxpbWl0IGlzIHJlYWNoZWQgb3IgY2xvdWQgc2VydmljZSBpcyB1bmF2YWlsYWJsZSwgdGhlIGxvY2FsIHN0dWR5IHRvb2xzIHJlbWFpbiBhdmFpbGFibGUuIFRoZSBHaXRIdWIgUGFnZXMgcHJldmlldyBkb2VzIG5vdCBydW4gdGhlIGNsb3VkIEFQSS4KClRoZSByZXZpc2lvbiB3b3Jrc3BhY2UgaW5jbHVkZXMgYSBmb2N1cyB0aW1lciwgbGVzc29uIGNoZWNrbGlzdCwgc3BhY2VkIHJlY2FsbCwgYSB0YWItb25seSBzY3JhdGNocGFkLCBhbmQgYSBzdGF0aXN0aWNzIGxhYi4gVG8gdXNlIHRoZSBsb2NhbCB0b29scyBkdXJpbmcgZGV2ZWxvcG1lbnQsIHNlcnZlIHRoaXMgZm9sZGVyIHdpdGggYSBzdGF0aWMgd2ViIHNlcnZlciwgZm9yIGV4YW1wbGUgYHB5dGhvbjMgLW0gaHR0cC5zZXJ2ZXIgODAwMCAtLWJpbmQgMTI3LjAuMC4xYC4gTm8gY3JlZGVudGlhbHMgYXJlIG5lZWRlZCBmb3IgdGhlIGxvY2FsIHRvb2xzIG9yIG1vY2sgdGVzdHMuIERvIG5vdCBwbGFjZSBzZXJ2ZXIgc2VjcmV0cyBpbiBicm93c2VyIGNvZGUgb3IgcmVwb3NpdG9yeSBmaWxlcy4KCk1vY2sgdGVzdHM6IGBub2RlIC0tdGVzdCB0ZXN0cy9zdHVkeS1zdHJlYW0udGVzdC5qcyB0ZXN0cy9zdHVkeS1iaW5kaW5nLXByb3ZpZGVyLnRlc3QuanMgdGVzdHMvc3R1ZHktYnVkZ2V0LnRlc3QuanNgLgo=
+# Study Solver AI
+
+Developed by Mr E HEMANATHAN
+
+A chat-first study assistant for English and Tamil, with a browser-based revision workspace.
+
+## Start here
+
+- **[Open the live AI chat](https://study-solver-ai.vercel.app/).** Type a question, tick the consent box, and select **Send question**. The reply appears in the same chat. Try one of the sample questions if you are not sure where to start.
+- **[Open the GitHub Pages study preview](https://technovalabsx.github.io/Study-Solver-AI/).** This static version can run local study tools, not the AI server. Use the Vercel link for live replies.
+- **[View the source of the deployed chat](https://github.com/TechNovaLabsX/Study-Solver-AI/tree/ef490a91a7a84afeec1dc4eb9e067cacc5a0debe).** This snapshot contains the chat UI and the server code.
+
+## What you can do
+
+| Tool | How to use it |
+| --- | --- |
+| AI chat | Ask about topics such as coding, maths, science, or history. **Language and answer style** lets you choose English, Tamil, and a quick answer, hint, or practice question. Important answers should be checked; the model can be wrong. |
+| Local study tools | Open **Study tools** for curated lessons, a quiz, flashcards, a glossary, a focus timer, a lesson checklist, spaced recall, a scratchpad, and summary statistics. |
+| New chat | Clears this tab’s conversation. Refreshing the page also clears the chat. Local checklist and review progress can stay on this browser. |
+
+Cloud consent is required for each question. The server gets the current question and selected options, not the previous chat, bookmarks, or scratchpad. Include any needed context when asking a follow-up. Do not enter private information. Cloud access has daily limits; the local tools stay available.
+
+## Run the project in VS Code
+
+1. Clone this repository and open the folder in VS Code.
+2. Run `python3 -m http.server 8000` from the project folder.
+3. Open `http://localhost:8000/` to use the local tools. This command does not launch the Vercel API.
+
+| File | Purpose |
+| --- | --- |
+| `index.html` | Chat screen and study-tool markup. |
+| `style.css` | Responsive layout, focus styles, and colours. |
+| `script.js` | Browser interactions, local tools, and display of streamed replies. |
+| `api/study-chat.js` | Server-side consent, quota enforcement, and model routing. |
+| `lib/` and `tests/` | Server helpers and mock tests in the deployed source snapshot. |
+
+The live tutor uses a Vercel server route, a separate Study Solver knowledge and quota store, and Cloudflare inference. Server keys are not included in the source download.
