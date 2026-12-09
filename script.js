@@ -99,6 +99,33 @@ function draw(){const items=search(el('query').value,el('category').value);el('t
  const size=()=>[...field.value.trim().normalize('NFC')].length;
  function count(){el('cloud-count').textContent=size()+' / 600 characters'}
  function clearAnswer(){area.hidden=true;answer.textContent='';el('cloud-references').replaceChildren();el('cloud-reference-panel').hidden=true}
+ const transcript=el('chat-transcript'), empty=el('chat-empty');
+ let liveBubble=null;
+ const chatNode=(tag,text,cls)=>{const n=document.createElement(tag);n.className=cls||'';n.textContent=text;return n;};
+ function addTurn(role,text,lang){
+   const turn=chatNode('article','',role==='You'?'chat-turn user-turn':'chat-turn assistant-turn');
+   turn.append(chatNode('h3',role),chatNode('p',text));
+   if(lang)turn.lastChild.lang=lang;
+   transcript.append(turn);
+   while(transcript.childElementCount>37)transcript.firstElementChild.remove();
+   transcript.hidden=false;empty.hidden=true;
+   return turn;
+ }
+ function commitAnswer(){
+   if(liveBubble && answer.textContent.trim()){
+    const reply=addTurn('Study Solver',answer.textContent,answer.lang);
+    const refs=el('cloud-references');
+    if(refs.children.length){const copy=refs.cloneNode(true);copy.removeAttribute('id');reply.append(copy);}
+    if(liveBubble.dataset.complete!=='yes')reply.append(chatNode('small','Incomplete response'));
+   }
+   liveBubble=null;
+ }
+ el('show-study-library').addEventListener('click',()=>{const box=el('study-library');box.open=true;box.querySelector('summary').focus();});
+ el('new-study-chat').addEventListener('click',()=>{
+   if((transcript.childElementCount||field.value.trim()||running)&&!window.confirm('Start a new chat and clear this tab’s conversation?'))return;
+   discard();clearAnswer(); transcript.replaceChildren();transcript.hidden=true;empty.hidden=false;liveBubble=null;el('cloud-form').reset();count();status.textContent='';field.focus();
+ });
+
  function inFlight(on){submit.disabled=on;stop.hidden=!on;el('cloud-form').setAttribute('aria-busy',String(on))}
  function discard(){if(running){running.abort();running=null}inFlight(false)}
  function showAnswer(text, locale) {
@@ -158,20 +185,20 @@ function draw(){const items=search(el('query').value,el('category').value);el('t
  }
  field.addEventListener('input',count);
  stop.addEventListener('click',()=>{discard();status.textContent=answer.textContent?'Stopped waiting. The answer shown is incomplete.':'Stopped waiting. The question may already have reached the provider.';field.focus()});
- el('cloud-clear').addEventListener('click',()=>{const sent=running!==null;discard();clearAnswer();el('cloud-form').reset();count();status.textContent=sent?'Form cleared. The question may already have reached the provider.':'';field.focus()});
+ el('cloud-clear').addEventListener('click',()=>{field.value='';consent.checked=false;count();field.focus()});
+ field.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing&&e.keyCode!==229){e.preventDefault();if(!running)el('cloud-form').requestSubmit();}});
  const studyStyles=Object.freeze({explain:'Explain with a simple example: ',hint:'Give one hint first, without solving fully: ',practice:'Ask one practice question, then wait: '});
  const style=el('cloud-style');
  el('start-cloud')?.addEventListener('click',()=>{el('cloud-study').open=true;field.focus();});
  el('start-offline')?.addEventListener('click',()=>{const name=document.querySelector('main input[placeholder*="Algorithm"]');if(name)name.focus();else document.querySelector('main section')?.scrollIntoView({block:'start'});});
  for(const button of document.querySelectorAll('[data-study-example]'))button.addEventListener('click',()=>{
    if(field.value.trim()){status.textContent='Your question is still here. Clear it before loading a sample.';field.focus();return;}
-   const tamil=button.dataset.studyExample==='mean';
-   field.value=tamil?'4, 7, 7 இன் சராசரியை எப்படி கண்டுபிடிப்பது?':'How does binary search work on a sorted list?';
+   const key=button.dataset.studyExample, tamil=key==='mean';
+   field.value={mean:'4, 7, 7 இன் சராசரியை எப்படி கண்டுபிடிப்பது?',binary:'How does binary search work on a sorted list?',chemistry:'Why does table salt dissolve in water?',history:'How did printing help ideas spread in early modern Europe?'}[key]||'';
    lang.value=tamil?'ta':'en';count();field.focus();
  });
  el('cloud-form').addEventListener('submit',async e=>{
   e.preventDefault();if(running)return;
-  clearAnswer();
   const direct=field.value.trim().normalize('NFC'), locale=lang.value;
   const instruction=style&&Object.hasOwn(studyStyles,style.value)?studyStyles[style.value]:'';
   const question=instruction+direct;
@@ -179,7 +206,10 @@ function draw(){const items=search(el('query').value,el('category').value);el('t
   if(!direct||[...question].length>600){status.textContent='Enter a question from 1 to 600 characters.';return}
   let code=accessField?.value.trim()||'';if(accessField) accessField.value='';
   if(accessField&&!/^[A-Za-z0-9_-]{32,128}$/.test(code)){status.textContent='Enter the valid pilot access code.';accessField?.focus();return}
-  consent.checked=false;
+  commitAnswer();clearAnswer();
+  liveBubble=addTurn('You',direct,locale==='auto'?undefined:locale);
+  status.scrollIntoView({block:'nearest'});
+  field.value='';count(); consent.checked=false;
   const controller=new AbortController();running=controller;inFlight(true);status.textContent='Waiting for the cloud model…';
   const timer=setTimeout(()=>controller.abort(),23000);
   try{
@@ -198,7 +228,7 @@ function draw(){const items=search(el('query').value,el('category').value);el('t
      if(!payload||typeof payload.answer!=='string'||!payload.answer||[...payload.answer].length>3200)throw Error('Invalid answer');
      showAnswer(payload.answer,locale);showReferences(payload.references);
    } else {throw Error('Unexpected cloud response')}
-   if(running===controller)status.textContent='Cloud answer received.';
+   if(running===controller){if(liveBubble)liveBubble.dataset.complete='yes';status.textContent='Answer ready. Ask another question whenever you like.';}
   }catch{
    if(running===controller)status.textContent=answer.textContent?'The cloud answer ended early. Treat the text shown as incomplete.':controller.signal.aborted?'The cloud response timed out. Try the local study tools.':'Cloud answer unavailable. Try the local study tools.';
   }finally{code='';clearTimeout(timer);if(running===controller){running=null;inFlight(false)}}
