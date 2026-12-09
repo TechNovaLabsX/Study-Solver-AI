@@ -1,5 +1,7 @@
 # Study Solver AI
 
+Developed by Mr E HEMANATHAN
+
 Tamil and English offline study chat with curated CS lessons, flashcards, quizzes, bookmarks, and optional on-device English AI in supported browsers.
 
 [Open the GitHub Pages preview](https://technovalabsx.github.io/Study-Solver-AI/)
