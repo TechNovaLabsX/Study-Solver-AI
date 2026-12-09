@@ -97,10 +97,12 @@ function draw(){const items=search(el('query').value,el('category').value);el('t
  const submit=el('cloud-send'), stop=el('cloud-stop');
  let running=null;
  const size=()=>[...field.value.trim().normalize('NFC')].length;
- function count(){el('cloud-count').textContent=size()+' / 600 characters'}
+ function count(){const available=600-[...(studyStyles[style.value]||'')].length;el('cloud-count').textContent=size()+' / '+available+' characters';}
  function clearAnswer(){area.hidden=true;answer.textContent='';el('cloud-references').replaceChildren();el('cloud-reference-panel').hidden=true}
  const transcript=el('chat-transcript'), empty=el('chat-empty');
- let liveBubble=null;
+ let liveBubble=null,lastPrompt='';
+ const retry=el('chat-retry');
+ retry.addEventListener('click',()=>{if(field.value.trim()){status.textContent='Your draft is still here. Clear it before bringing back your last question.';field.focus();return;}field.value=lastPrompt;count();field.focus();retry.hidden=true;});
  const chatNode=(tag,text,cls)=>{const n=document.createElement(tag);n.className=cls||'';n.textContent=text;return n;};
  function addTurn(role,text,lang){
    const turn=chatNode('article','',role==='You'?'chat-turn user-turn':'chat-turn assistant-turn');
@@ -123,7 +125,7 @@ function draw(){const items=search(el('query').value,el('category').value);el('t
  el('show-study-library').addEventListener('click',()=>{const box=el('study-library');box.open=true;box.querySelector('summary').focus();});
  el('new-study-chat').addEventListener('click',()=>{
    if((transcript.childElementCount||field.value.trim()||running)&&!window.confirm('Start a new chat and clear this tab’s conversation?'))return;
-   discard();clearAnswer(); transcript.replaceChildren();transcript.hidden=true;empty.hidden=false;liveBubble=null;el('cloud-form').reset();count();status.textContent='';field.focus();
+   discard();clearAnswer(); transcript.replaceChildren();transcript.hidden=true;empty.hidden=false;liveBubble=null;lastPrompt='';retry.hidden=true;el('cloud-form').reset();count();status.textContent='';field.focus();
  });
 
  function inFlight(on){submit.disabled=on;stop.hidden=!on;el('cloud-form').setAttribute('aria-busy',String(on))}
@@ -187,8 +189,9 @@ function draw(){const items=search(el('query').value,el('category').value);el('t
  stop.addEventListener('click',()=>{discard();status.textContent=answer.textContent?'Stopped waiting. The answer shown is incomplete.':'Stopped waiting. The question may already have reached the provider.';field.focus()});
  el('cloud-clear').addEventListener('click',()=>{field.value='';consent.checked=false;count();field.focus()});
  field.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing&&e.keyCode!==229){e.preventDefault();if(!running)el('cloud-form').requestSubmit();}});
- const studyStyles=Object.freeze({explain:'Explain with a simple example: ',hint:'Give one hint first, without solving fully: ',practice:'Ask one practice question, then wait: '});
+ const studyStyles=Object.freeze({explain:'Give a clear answer in no more than three short sentences: ',hint:'Give one short hint, without solving fully: ',practice:'Ask one short practice question, then wait: '});
  const style=el('cloud-style');
+ style.addEventListener('change',count);
  el('start-cloud')?.addEventListener('click',()=>{el('cloud-study').open=true;field.focus();});
  el('start-offline')?.addEventListener('click',()=>{const name=document.querySelector('main input[placeholder*="Algorithm"]');if(name)name.focus();else document.querySelector('main section')?.scrollIntoView({block:'start'});});
  for(const button of document.querySelectorAll('[data-study-example]'))button.addEventListener('click',()=>{
@@ -207,6 +210,7 @@ function draw(){const items=search(el('query').value,el('category').value);el('t
   let code=accessField?.value.trim()||'';if(accessField) accessField.value='';
   if(accessField&&!/^[A-Za-z0-9_-]{32,128}$/.test(code)){status.textContent='Enter the valid pilot access code.';accessField?.focus();return}
   commitAnswer();clearAnswer();
+  lastPrompt=direct;retry.hidden=true;
   liveBubble=addTurn('You',direct,locale==='auto'?undefined:locale);
   status.scrollIntoView({block:'nearest'});
   field.value='';count(); consent.checked=false;
@@ -231,7 +235,7 @@ function draw(){const items=search(el('query').value,el('category').value);el('t
    if(running===controller){if(liveBubble)liveBubble.dataset.complete='yes';status.textContent='Answer ready. Ask another question whenever you like.';}
   }catch{
    if(running===controller)status.textContent=answer.textContent?'The cloud answer ended early. Treat the text shown as incomplete.':controller.signal.aborted?'The cloud response timed out. Try the local study tools.':'Cloud answer unavailable. Try the local study tools.';
-  }finally{code='';clearTimeout(timer);if(running===controller){running=null;inFlight(false)}}
+  }finally{code='';clearTimeout(timer);if(running===controller){running=null;inFlight(false);retry.hidden=liveBubble?.dataset.complete==='yes';}}
  });
  count();
 })();

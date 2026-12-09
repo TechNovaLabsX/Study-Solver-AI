@@ -67,3 +67,4 @@ main{max-width:860px;padding:0 1rem 2rem}
  .chat-samples{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.35rem;margin:.55rem 0 0}
  .chat-samples button{padding:.28rem .38rem}
 }
+#chat-retry{min-height:44px;background:#f1f6f1;color:#204b3d;border:1px solid #98b2a5;margin:.1rem 0 .55rem}
