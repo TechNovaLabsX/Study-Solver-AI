@@ -8,7 +8,7 @@ A chat-first study assistant for English and Tamil, with a browser-based revisio
 
 - **[Open the live AI chat](https://study-solver-ai.vercel.app/).** Type a question, tick the consent box, and select **Send question**. The reply appears in the same chat. Try one of the sample questions if you are not sure where to start.
 - **[Open the GitHub Pages study preview](https://technovalabsx.github.io/Study-Solver-AI/).** This static version can run local study tools, not the AI server. Use the Vercel link for live replies.
-- **[View the source of the deployed chat](https://github.com/TechNovaLabsX/Study-Solver-AI/tree/ef490a91a7a84afeec1dc4eb9e067cacc5a0debe).** This snapshot contains the chat UI and the server code.
+- **[View the source of the deployed chat](https://github.com/TechNovaLabsX/Study-Solver-AI/tree/staging/cloudflare-study).** This branch contains the chat UI, server code, and tests.
 
 ## What you can do
 
