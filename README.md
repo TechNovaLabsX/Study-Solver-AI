@@ -1,5 +1,8 @@
 # Study Solver AI
 
+[Download the Word project report](./docs/project-report.docx?raw=true)
+
+
 Developed by Mr E HEMANATHAN
 
 A chat-first study assistant for English and Tamil, with a browser-based revision workspace.
